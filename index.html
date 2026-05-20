@@ -1,0 +1,2127 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宿舍管理系統 · Dormitory Management</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f4f1ea;
+  --bg-elevated: #ffffff;
+  --bg-soft: #ebe6db;
+  --ink: #1a2e2a;
+  --ink-soft: #4a5c58;
+  --ink-mute: #8a948f;
+  --accent: #2d4a3e;
+  --accent-hover: #1f342a;
+  --gold: #b8924a;
+  --warn: #c45a3f;
+  --success: #5a7d4f;
+  --border: #d8d1c3;
+  --border-soft: #e5dfd2;
+  --shadow: 0 1px 2px rgba(26,46,42,.04), 0 8px 32px rgba(26,46,42,.06);
+  --shadow-lg: 0 4px 12px rgba(26,46,42,.08), 0 24px 48px rgba(26,46,42,.1);
+  --radius: 4px;
+  --radius-lg: 8px;
+}
+
+[data-theme="dark"] {
+  --bg: #14191c;
+  --bg-elevated: #1d2428;
+  --bg-soft: #242c30;
+  --ink: #ebe6db;
+  --ink-soft: #b8b2a3;
+  --ink-mute: #6e7a78;
+  --accent: #88b59b;
+  --accent-hover: #a5cab3;
+  --gold: #d4ad6d;
+  --warn: #e07a5f;
+  --success: #88b59b;
+  --border: #2d363b;
+  --border-soft: #232a2e;
+  --shadow: 0 1px 2px rgba(0,0,0,.2), 0 8px 32px rgba(0,0,0,.3);
+  --shadow-lg: 0 4px 12px rgba(0,0,0,.3), 0 24px 48px rgba(0,0,0,.4);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  font-family: 'Noto Serif TC', 'Fraunces', serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.6;
+  font-feature-settings: "ss01", "ss02";
+  -webkit-font-smoothing: antialiased;
+  transition: background-color .3s ease, color .3s ease;
+  min-height: 100vh;
+}
+
+/* ─── Header ─── */
+.site-header {
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  position: sticky; top: 0; z-index: 100;
+  backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+.header-inner {
+  max-width: 1400px; margin: 0 auto;
+  padding: 20px 32px;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 24px;
+}
+.brand {
+  display: flex; align-items: baseline; gap: 14px;
+}
+.brand-mark {
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 600;
+  font-size: 26px;
+  letter-spacing: -.02em;
+}
+.brand-mark::before {
+  content: "❀";
+  margin-right: 8px;
+  color: var(--gold);
+  font-style: normal;
+}
+.brand-sub {
+  font-size: 11px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+  font-family: 'JetBrains Mono', monospace;
+}
+.header-actions {
+  display: flex; align-items: center; gap: 12px;
+}
+.icon-btn {
+  width: 38px; height: 38px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  border-radius: 50%;
+  cursor: pointer;
+  display: grid; place-items: center;
+  color: var(--ink);
+  transition: all .2s ease;
+}
+.icon-btn:hover { background: var(--accent); color: var(--bg); border-color: var(--accent); transform: translateY(-1px); }
+
+.conn-status {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 100px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--ink-soft);
+  letter-spacing: .05em;
+}
+.conn-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--ink-mute);
+  transition: background-color .3s ease;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink-mute) 20%, transparent);
+}
+.saving-indicator {
+  opacity: 0;
+  transition: opacity .2s ease;
+  color: var(--gold);
+  border-left: 1px solid var(--border);
+  padding-left: 8px;
+  margin-left: 2px;
+}
+
+/* ─── Navigation Tabs ─── */
+.tab-nav {
+  max-width: 1400px; margin: 0 auto;
+  padding: 0 32px;
+  display: flex; gap: 4px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab-nav::-webkit-scrollbar { display: none; }
+.tab-btn {
+  padding: 18px 22px;
+  background: none; border: none;
+  font-family: 'Noto Serif TC', serif;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-mute);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+  transition: all .25s ease;
+  display: flex; align-items: center; gap: 8px;
+}
+.tab-btn:hover { color: var(--ink); }
+.tab-btn.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.tab-btn .num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  background: var(--bg-soft);
+  padding: 2px 8px;
+  border-radius: 10px;
+  color: var(--ink-soft);
+}
+.tab-btn.active .num { background: var(--accent); color: var(--bg); }
+
+/* ─── Main ─── */
+main {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 40px 32px 80px;
+}
+.section { display: none; animation: fadeIn .4s ease; }
+.section.active { display: block; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.section-header {
+  margin-bottom: 32px;
+  display: flex; align-items: end; justify-content: space-between;
+  gap: 24px; flex-wrap: wrap;
+}
+.section-title {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 36px;
+  font-weight: 500;
+  letter-spacing: -.01em;
+  line-height: 1.2;
+}
+.section-title .italic {
+  color: var(--gold);
+  font-weight: 500;
+}
+.section-desc {
+  color: var(--ink-soft);
+  font-size: 14px;
+  margin-top: 8px;
+  max-width: 560px;
+}
+
+/* ─── Buttons ─── */
+.btn {
+  padding: 11px 22px;
+  background: var(--accent);
+  color: var(--bg);
+  border: none; border-radius: var(--radius);
+  font-family: 'Noto Serif TC', serif;
+  font-size: 14px; font-weight: 500;
+  cursor: pointer;
+  display: inline-flex; align-items: center; gap: 8px;
+  transition: all .2s ease;
+}
+.btn:hover { background: var(--accent-hover); transform: translateY(-1px); }
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--ink);
+}
+.btn-outline:hover { background: var(--bg-soft); border-color: var(--accent); color: var(--accent); transform: translateY(-1px); }
+.btn-sm { padding: 7px 14px; font-size: 13px; }
+.btn-danger { background: var(--warn); }
+.btn-danger:hover { background: color-mix(in srgb, var(--warn) 88%, #000); }
+
+/* ─── Cards & Grid ─── */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin-bottom: 32px;
+}
+.stat-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  position: relative;
+  overflow: hidden;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.stat-card::before {
+  content: ""; position: absolute; top: 0; left: 0;
+  width: 3px; height: 100%; background: var(--accent);
+}
+.stat-card .label {
+  font-size: 11px; letter-spacing: .15em; text-transform: uppercase;
+  color: var(--ink-mute);
+  font-family: 'JetBrains Mono', monospace;
+}
+.stat-card .value {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 40px;
+  font-weight: 500;
+  letter-spacing: -.03em;
+  margin-top: 8px;
+  line-height: 1;
+}
+.stat-card .unit { font-size: 14px; color: var(--ink-mute); margin-left: 4px; font-weight: 400; }
+.stat-card.warn::before { background: var(--warn); }
+.stat-card.gold::before { background: var(--gold); }
+.stat-card.success::before { background: var(--success); }
+
+/* ─── Toolbar ─── */
+.toolbar {
+  display: flex; align-items: center; gap: 12px;
+  margin-bottom: 24px; flex-wrap: wrap;
+}
+.search-box {
+  flex: 1; min-width: 240px;
+  position: relative;
+}
+.search-box input {
+  width: 100%;
+  padding: 11px 16px 11px 42px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: 'Noto Serif TC', serif;
+  font-size: 14px;
+  color: var(--ink);
+  transition: border-color .2s ease;
+}
+.search-box input:focus { outline: none; border-color: var(--accent); }
+.search-box::before {
+  content: "⌕"; position: absolute; left: 16px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-mute);
+  font-size: 18px;
+}
+.filter-select {
+  padding: 11px 14px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: 'Noto Serif TC', serif;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+/* ─── Table ─── */
+.table-wrap {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+thead {
+  background: var(--bg-soft);
+}
+th {
+  text-align: left;
+  padding: 14px 18px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-weight: 500;
+  border-bottom: 1px solid var(--border);
+}
+td {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border-soft);
+  vertical-align: middle;
+}
+tr:last-child td { border-bottom: none; }
+tbody tr { transition: background-color .15s ease; }
+tbody tr:hover { background: var(--bg-soft); }
+.name-cell {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 16px;
+  font-weight: 500;
+}
+.id-cell {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px;
+  border-radius: 100px;
+  font-size: 11px;
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: .05em;
+  font-weight: 500;
+  border: 1px solid;
+}
+.badge.paid { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); border-color: color-mix(in srgb, var(--success) 30%, transparent); }
+.badge.unpaid { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
+.badge.refunded { background: color-mix(in srgb, var(--gold) 12%, transparent); color: var(--gold); border-color: color-mix(in srgb, var(--gold) 30%, transparent); }
+.row-actions { display: flex; gap: 6px; }
+.row-actions button {
+  padding: 5px 10px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  cursor: pointer;
+  color: var(--ink-soft);
+  font-family: inherit;
+  transition: all .15s ease;
+}
+.row-actions button:hover { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.row-actions button.danger:hover { background: var(--warn); border-color: var(--warn); }
+
+.empty-state {
+  padding: 80px 24px;
+  text-align: center;
+  color: var(--ink-mute);
+}
+.empty-state .mark {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 60px;
+  color: var(--border);
+  display: block;
+  margin-bottom: 12px;
+}
+
+/* ─── Cleaning Section ─── */
+.week-info {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  flex-wrap: wrap; gap: 16px;
+}
+.week-info .label {
+  font-size: 11px; letter-spacing: .15em; text-transform: uppercase;
+  color: var(--ink-mute);
+  font-family: 'JetBrains Mono', monospace;
+}
+.week-info .week {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 24px;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.week-info .deadline {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+.week-info .countdown {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+.week-info .countdown.urgent { color: var(--warn); }
+
+/* ─── Duty Cards (per-person tasks) ─── */
+.duty-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+.duty-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+  position: relative;
+  overflow: hidden;
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.duty-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.duty-card::before {
+  content: ""; position: absolute; top: 0; left: 0;
+  width: 100%; height: 3px;
+  background: var(--accent);
+}
+.duty-card.done::before { background: var(--success); }
+.duty-card.overdue::before { background: var(--warn); }
+.duty-task-row {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 14px;
+}
+.duty-task {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -.01em;
+}
+.duty-task .icon {
+  font-size: 13px;
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+  margin-right: 8px;
+  font-weight: 400;
+  font-style: normal;
+}
+.duty-check {
+  width: 28px; height: 28px;
+  border: 1.5px solid var(--border);
+  border-radius: 50%;
+  display: grid; place-items: center;
+  cursor: pointer;
+  background: var(--bg);
+  transition: all .2s ease;
+  flex-shrink: 0;
+}
+.duty-check:hover { border-color: var(--accent); }
+.duty-check.checked {
+  background: var(--success);
+  border-color: var(--success);
+}
+.duty-check.checked::after {
+  content: "✓";
+  color: var(--bg);
+  font-weight: 600;
+  font-size: 16px;
+}
+.duty-person {
+  display: flex; align-items: center; gap: 12px;
+  padding: 14px;
+  background: var(--bg-soft);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+.duty-person:hover { background: color-mix(in srgb, var(--accent) 10%, var(--bg-soft)); }
+.duty-person .avatar-sm {
+  width: 36px; height: 36px;
+  background: var(--accent);
+  color: var(--bg);
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: 'Noto Serif TC', serif;
+  font-size: 16px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.duty-person.unassigned .avatar-sm {
+  background: var(--bg);
+  color: var(--ink-mute);
+  border: 1px dashed var(--border);
+  font-style: normal;
+}
+.duty-person .person-info { flex: 1; min-width: 0; }
+.duty-person .person-name {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.duty-person .person-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--ink-mute);
+  margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.duty-person .change-hint {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-mute);
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.duty-person:hover .change-hint { opacity: 1; }
+.duty-status {
+  margin-top: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--ink-mute);
+  letter-spacing: .05em;
+}
+.duty-status.done { color: var(--success); }
+.duty-status.overdue { color: var(--warn); }
+
+/* ─── Rest list ─── */
+.rest-section {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 22px 24px;
+}
+.rest-section h3 {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 20px;
+  font-weight: 500;
+  margin-bottom: 4px;
+  display: flex; align-items: baseline; gap: 10px;
+}
+.rest-section h3 .it { color: var(--gold); font-weight: 400; }
+.rest-section .lead {
+  font-size: 13px;
+  color: var(--ink-mute);
+  margin-bottom: 16px;
+}
+.rest-chips {
+  display: flex; flex-wrap: wrap; gap: 8px;
+}
+.rest-chip {
+  padding: 7px 14px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-soft);
+  border-radius: 100px;
+  font-family: 'Noto Serif TC', serif;
+  font-size: 13px;
+  display: flex; align-items: center; gap: 8px;
+}
+.rest-chip .room-tag {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: var(--ink-mute);
+}
+
+/* ─── Picker dropdown ─── */
+.person-picker {
+  position: absolute;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: 6px;
+  max-height: 280px;
+  overflow-y: auto;
+  z-index: 150;
+  min-width: 220px;
+}
+.person-picker .picker-item {
+  padding: 10px 14px;
+  cursor: pointer;
+  border-radius: var(--radius);
+  font-size: 14px;
+  display: flex; align-items: center; gap: 10px;
+  transition: background-color .12s ease;
+}
+.person-picker .picker-item:hover { background: var(--bg-soft); }
+.person-picker .picker-item.selected { background: var(--accent); color: var(--bg); }
+.person-picker .picker-item .pi-meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--ink-mute);
+  margin-left: auto;
+}
+.person-picker .picker-item.selected .pi-meta { color: color-mix(in srgb, var(--bg) 70%, transparent); }
+.person-picker .picker-clear {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border-soft);
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--warn);
+  cursor: pointer;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  letter-spacing: .05em;
+}
+.person-picker .picker-clear:hover { background: color-mix(in srgb, var(--warn) 10%, transparent); }
+
+.cleaning-grid {
+  display: grid;
+  grid-template-columns: 200px repeat(4, 1fr);
+  gap: 0;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.cg-header {
+  padding: 14px 16px;
+  background: var(--bg-soft);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-weight: 500;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+}
+.cg-header:first-child { text-align: left; }
+.cg-room {
+  padding: 18px 16px;
+  font-family: 'Noto Serif TC', serif;
+  font-size: 17px;
+  font-weight: 500;
+  border-bottom: 1px solid var(--border-soft);
+  display: flex; align-items: center; gap: 10px;
+}
+.cg-room .room-icon {
+  width: 28px; height: 28px;
+  background: var(--bg-soft);
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 12px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--accent);
+}
+.cg-cell {
+  border-bottom: 1px solid var(--border-soft);
+  border-left: 1px solid var(--border-soft);
+  display: grid; place-items: center;
+  padding: 18px;
+  cursor: pointer;
+  transition: background-color .15s ease;
+  position: relative;
+}
+.cg-cell:hover { background: var(--bg-soft); }
+.cg-cell.overdue { background: color-mix(in srgb, var(--warn) 8%, transparent); }
+.cg-cell.overdue:hover { background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.checkbox {
+  width: 24px; height: 24px;
+  border: 1.5px solid var(--border);
+  border-radius: 4px;
+  display: grid; place-items: center;
+  transition: all .2s ease;
+  background: var(--bg);
+}
+.cg-cell:hover .checkbox { border-color: var(--accent); }
+.checkbox.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.checkbox.checked::after {
+  content: "✓";
+  color: var(--bg);
+  font-size: 16px;
+  font-weight: 600;
+}
+.cg-cell.overdue .checkbox { border-color: var(--warn); }
+.cg-cell .timestamp {
+  position: absolute;
+  bottom: 4px;
+  font-size: 9px;
+  font-family: 'JetBrains Mono', monospace;
+  color: var(--ink-mute);
+}
+
+/* ─── Notification Banner ─── */
+.notif-banner {
+  background: color-mix(in srgb, var(--warn) 10%, var(--bg-elevated));
+  border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent);
+  border-left: 4px solid var(--warn);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  margin-bottom: 24px;
+  display: flex; align-items: start; gap: 14px;
+}
+.notif-banner .icon {
+  width: 32px; height: 32px;
+  background: var(--warn);
+  color: var(--bg);
+  border-radius: 50%;
+  display: grid; place-items: center;
+  flex-shrink: 0;
+  font-family: 'Noto Serif TC', serif;
+  font-weight: 600;
+}
+.notif-banner .content { flex: 1; }
+.notif-banner .title {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--warn);
+}
+.notif-banner .desc {
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+/* ─── Checkout (退宿) ─── */
+.checkout-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  margin-bottom: 16px;
+}
+.checkout-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+.checkout-name {
+  display: flex; align-items: center; gap: 14px;
+}
+.avatar {
+  width: 44px; height: 44px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: 'Noto Serif TC', serif;
+  font-size: 18px;
+  font-weight: 600;
+}
+.checkout-name .info h3 {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+.checkout-name .info .meta {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  color: var(--ink-mute);
+  margin-top: 2px;
+}
+.steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+@media (max-width: 700px) {
+  .steps { grid-template-columns: repeat(2, 1fr); }
+}
+.step {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  cursor: pointer;
+  transition: all .2s ease;
+  position: relative;
+}
+.step:hover { border-color: var(--accent); transform: translateY(-1px); }
+.step .step-num {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  letter-spacing: .15em;
+  color: var(--ink-mute);
+}
+.step .step-name {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 16px;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.step .step-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  color: var(--ink-mute);
+  margin-top: 4px;
+  height: 14px;
+}
+.step.done {
+  background: color-mix(in srgb, var(--success) 8%, var(--bg-elevated));
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+}
+.step.done .step-name { color: var(--success); }
+.step.done::after {
+  content: "✓";
+  position: absolute;
+  top: 12px; right: 14px;
+  width: 20px; height: 20px;
+  background: var(--success);
+  color: var(--bg);
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 12px; font-weight: 600;
+}
+
+/* ─── Rooms View ─── */
+.rooms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+.room-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  cursor: pointer;
+  transition: all .25s ease;
+}
+.room-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--accent);
+}
+.room-card .room-num {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 32px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+  display: flex; align-items: baseline; gap: 10px;
+}
+.room-card .room-num .lbl {
+  font-size: 11px; letter-spacing: .15em; text-transform: uppercase;
+  color: var(--ink-mute);
+  font-family: 'JetBrains Mono', monospace;
+  font-style: normal;
+}
+.room-card .residents {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+}
+.resident-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 0;
+  font-size: 14px;
+}
+.resident-row .dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.resident-row .dept {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--ink-mute);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* ─── Modal ─── */
+.modal-backdrop {
+  position: fixed; inset: 0;
+  background: rgba(20, 25, 28, .5);
+  backdrop-filter: blur(4px);
+  z-index: 200;
+  display: none;
+  align-items: center; justify-content: center;
+  animation: fadeIn .2s ease;
+}
+.modal-backdrop.show { display: flex; }
+.modal {
+  background: var(--bg-elevated);
+  border-radius: var(--radius-lg);
+  width: 90%; max-width: 600px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+  animation: slideUp .3s ease;
+}
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.modal-head {
+  padding: 24px 28px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-head h2 {
+  font-family: 'Noto Serif TC', serif;
+  font-size: 26px;
+  font-weight: 500;
+}
+.modal-head h2 .it { color: var(--gold); }
+.modal-body { padding: 24px 28px; }
+.modal-foot {
+  padding: 16px 28px;
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: flex-end; gap: 10px;
+}
+.close-btn {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  border: none;
+  background: var(--bg-soft);
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 18px;
+  transition: all .15s ease;
+}
+.close-btn:hover { background: var(--warn); color: var(--bg); }
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group.full { grid-column: 1 / -1; }
+.form-group label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+.form-group input, .form-group select {
+  padding: 11px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: 'Noto Serif TC', serif;
+  font-size: 14px;
+  color: var(--ink);
+  transition: border-color .2s ease;
+}
+.form-group input:focus, .form-group select:focus {
+  outline: none; border-color: var(--accent);
+}
+
+.checkbox-field {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  cursor: pointer;
+}
+.checkbox-field input { width: 18px; height: 18px; cursor: pointer; }
+
+/* ─── Toast ─── */
+.toast-container {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  display: flex; flex-direction: column-reverse; gap: 10px;
+  z-index: 300;
+  pointer-events: none;
+}
+.toast {
+  background: var(--ink);
+  color: var(--bg);
+  padding: 14px 20px;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  font-size: 14px;
+  display: flex; align-items: center; gap: 12px;
+  min-width: 260px;
+  pointer-events: auto;
+  animation: slideInRight .3s ease;
+  border-left: 4px solid var(--success);
+}
+.toast.warn { border-left-color: var(--warn); }
+.toast.info { border-left-color: var(--gold); }
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+/* ─── Responsive ─── */
+@media (max-width: 900px) {
+  .section-title { font-size: 32px; }
+  .cleaning-grid { grid-template-columns: 130px repeat(4, 1fr); font-size: 12px; }
+  .cg-room { font-size: 14px; padding: 12px 8px; }
+  .cg-room .room-icon { width: 22px; height: 22px; font-size: 10px; }
+  .form-grid { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: 1fr; }
+  .header-inner { padding: 16px 20px; }
+  main { padding: 24px 20px 60px; }
+  .tab-nav { padding: 0 20px; }
+}
+
+/* Hidden helper */
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- ═══ Header ═══ -->
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-mark">Residentia</span>
+      <span class="brand-sub">DORM · MGMT · SYS</span>
+    </div>
+    <div class="header-actions">
+      <div class="conn-status" title="後端連線狀態">
+        <span class="conn-dot" id="connDot"></span>
+        <span class="conn-text" id="connText">連線中…</span>
+        <span class="saving-indicator" id="savingIndicator">儲存中…</span>
+      </div>
+      <button class="icon-btn" id="refreshBtn" title="從雲端重新載入" onclick="refreshFromCloud()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="themeToggle" title="切換深淺模式">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="themeIcon">
+          <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+  <nav class="tab-nav" id="tabNav">
+    <button class="tab-btn active" data-tab="residents">
+      <span>住宿名單</span><span class="num" id="residentCount">0</span>
+    </button>
+    <button class="tab-btn" data-tab="cleaning">
+      <span>打掃排程</span><span class="num" id="cleaningOverdueCount">0</span>
+    </button>
+    <button class="tab-btn" data-tab="checkout">
+      <span>退宿流程</span><span class="num" id="checkoutCount">0</span>
+    </button>
+    <button class="tab-btn" data-tab="rooms">
+      <span>寢室總覽</span><span class="num" id="roomCount">0</span>
+    </button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ═══ 1. Residents ═══ -->
+  <section class="section active" id="section-residents">
+    <div class="section-header">
+      <div>
+        <h1 class="section-title">住宿 <span class="italic">名單</span></h1>
+        <p class="section-desc">登錄入住者姓名、編號、科系、比賽項目、房號與押金繳交狀態。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn-outline btn" onclick="exportCSV()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          匯出 CSV
+        </button>
+        <button class="btn" onclick="openResidentModal()">
+          <span style="font-size:18px; line-height:1;">+</span> 新增入住
+        </button>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="label">Total Residents</div>
+        <div class="value" id="statTotal">0<span class="unit">人</span></div>
+      </div>
+      <div class="stat-card success">
+        <div class="label">押金已繳</div>
+        <div class="value" id="statPaid">0<span class="unit">人</span></div>
+      </div>
+      <div class="stat-card warn">
+        <div class="label">押金未繳</div>
+        <div class="value" id="statUnpaid">0<span class="unit">人</span></div>
+      </div>
+      <div class="stat-card gold">
+        <div class="label">押金已退</div>
+        <div class="value" id="statRefunded">0<span class="unit">人</span></div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="搜尋姓名、編號、科系、房號…">
+      </div>
+      <select class="filter-select" id="filterDeposit">
+        <option value="">全部押金狀態</option>
+        <option value="paid">已繳</option>
+        <option value="unpaid">未繳</option>
+        <option value="refunded">已退</option>
+      </select>
+      <select class="filter-select" id="filterRoom">
+        <option value="">全部房號</option>
+      </select>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>姓名</th>
+            <th>編號</th>
+            <th>科系</th>
+            <th>比賽項目</th>
+            <th>房號</th>
+            <th>押金</th>
+            <th style="text-align:right;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="residentTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══ 2. Cleaning ═══ -->
+  <section class="section" id="section-cleaning">
+    <div class="section-header">
+      <div>
+        <h1 class="section-title">打掃 <span class="italic">排程</span></h1>
+        <p class="section-desc">每週一自動排班，四個任務各派一人輪流值勤：走廊、廁所、浴室、倒垃圾。可手動調整負責人。</p>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-outline" onclick="autoAssignWeek()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          重新排班
+        </button>
+      </div>
+    </div>
+
+    <div id="overdueNotice"></div>
+
+    <div class="week-info">
+      <div>
+        <div class="label">當前週次</div>
+        <div class="week" id="weekLabel">—</div>
+      </div>
+      <div>
+        <div class="label">截止時間</div>
+        <div class="deadline" id="deadlineLabel">每週日 23:59</div>
+      </div>
+      <div>
+        <div class="label">剩餘時間</div>
+        <div class="countdown" id="countdownLabel">—</div>
+      </div>
+    </div>
+
+    <div class="duty-grid" id="dutyGrid"></div>
+
+    <div id="restList" style="margin-top:32px;"></div>
+  </section>
+
+  <!-- ═══ 3. Checkout ═══ -->
+  <section class="section" id="section-checkout">
+    <div class="section-header">
+      <div>
+        <h1 class="section-title">退宿 <span class="italic">流程</span></h1>
+        <p class="section-desc">四階段流程紀錄：回報退宿 → 檢查退宿 → 領取押金 → 刪除號碼。</p>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="label">進行中</div>
+        <div class="value" id="checkoutInProgress">0<span class="unit">人</span></div>
+      </div>
+      <div class="stat-card success">
+        <div class="label">已完成</div>
+        <div class="value" id="checkoutCompleted">0<span class="unit">人</span></div>
+      </div>
+      <div class="stat-card gold">
+        <div class="label">待領押金</div>
+        <div class="value" id="checkoutPendingRefund">0<span class="unit">人</span></div>
+      </div>
+    </div>
+
+    <div id="checkoutList"></div>
+  </section>
+
+  <!-- ═══ 4. Rooms ═══ -->
+  <section class="section" id="section-rooms">
+    <div class="section-header">
+      <div>
+        <h1 class="section-title">寢室 <span class="italic">總覽</span></h1>
+        <p class="section-desc">依房號分組顯示住宿名單，點擊查看詳細資料。</p>
+      </div>
+    </div>
+    <div class="rooms-grid" id="roomsGrid"></div>
+  </section>
+
+</main>
+
+<!-- ═══ Resident Modal ═══ -->
+<div class="modal-backdrop" id="residentModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modalTitle">新增 <span class="it">入住者</span></h2>
+      <button class="close-btn" onclick="closeResidentModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-grid">
+        <div class="form-group">
+          <label>姓名 *</label>
+          <input type="text" id="f_name" placeholder="例：王小明">
+        </div>
+        <div class="form-group">
+          <label>編號 *</label>
+          <input type="text" id="f_studentId" placeholder="例：A1234567">
+        </div>
+        <div class="form-group">
+          <label>科系 *</label>
+          <input type="text" id="f_dept" placeholder="例：資訊工程系">
+        </div>
+        <div class="form-group">
+          <label>比賽項目</label>
+          <input type="text" id="f_event" placeholder="例：程式設計">
+        </div>
+        <div class="form-group">
+          <label>房號 *</label>
+          <input type="text" id="f_room" placeholder="例：201">
+        </div>
+        <div class="form-group">
+          <label>押金狀態</label>
+          <select id="f_deposit">
+            <option value="unpaid">未繳</option>
+            <option value="paid">已繳</option>
+            <option value="refunded">已退</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-outline" onclick="closeResidentModal()">取消</button>
+      <button class="btn" onclick="saveResident()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Room Detail Modal ═══ -->
+<div class="modal-backdrop" id="roomDetailModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="roomDetailTitle">寢室 <span class="it">詳情</span></h2>
+      <button class="close-btn" onclick="closeRoomDetail()">×</button>
+    </div>
+    <div class="modal-body" id="roomDetailBody"></div>
+    <div class="modal-foot">
+      <button class="btn btn-outline" onclick="closeRoomDetail()">關閉</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+/* ════════════════ Data Layer ════════════════ */
+const API_URL = 'https://script.google.com/macros/s/AKfycbwGoe6D7HkPlEGQ49jSwpWG_xp2LxR10iN4D1Xs2MASv8E4K-_N0FVPyzjjlfGyO6vFYQ/exec';
+
+const TASKS = ['hallway', 'toilet', 'bathroom', 'trash'];
+const TASK_LABELS = { hallway: '走廊', toilet: '廁所', bathroom: '浴室', trash: '倒垃圾' };
+const TASK_ICONS = { hallway: 'HALL', toilet: 'WC', bathroom: 'BATH', trash: 'TRASH' };
+const STEPS = ['report', 'inspect', 'refund', 'deleteNumber'];
+const STEP_LABELS = { report: '回報退宿', inspect: '檢查退宿', refund: '領取押金', deleteNumber: '刪除號碼' };
+
+let state = {
+  residents: [],
+  cleaning: {},
+  assignments: {},
+  checkout: {},
+  editingId: null,
+  loading: true,
+  online: false,
+  saving: 0    // 進行中的儲存請求數
+};
+
+/* ─── API 連線層 ─── */
+function setConnectionStatus(online, msg) {
+  state.online = online;
+  const dot = document.getElementById('connDot');
+  const text = document.getElementById('connText');
+  if (!dot) return;
+  dot.style.background = online ? 'var(--success)' : 'var(--warn)';
+  text.textContent = msg || (online ? '已連線' : '未連線');
+}
+
+function setSavingIndicator(active) {
+  const el = document.getElementById('savingIndicator');
+  if (!el) return;
+  el.style.opacity = active ? '1' : '0';
+}
+
+async function apiGetAll() {
+  const url = API_URL + '?action=getAll&_t=' + Date.now();
+  const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return await res.json();
+}
+
+/* 用 text/plain 避開 CORS preflight，Apps Script 仍能正常讀到 body */
+async function apiSet(key, value) {
+  const body = JSON.stringify({ action: 'set', key, value });
+  const res = await fetch(API_URL, {
+    method: 'POST',
+    body: body,
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    redirect: 'follow'
+  });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
+/* 帶重試的 set */
+async function apiSetWithRetry(key, value, retries = 1) {
+  state.saving++;
+  setSavingIndicator(true);
+  try {
+    try {
+      await apiSet(key, value);
+      setConnectionStatus(true, '已同步');
+    } catch (e) {
+      if (retries > 0) {
+        await new Promise(r => setTimeout(r, 800));
+        await apiSet(key, value);
+        setConnectionStatus(true, '已同步');
+      } else throw e;
+    }
+  } catch (e) {
+    setConnectionStatus(false, '同步失敗');
+    showToast('儲存失敗：' + e.message, 'warn');
+    console.error(e);
+  } finally {
+    state.saving--;
+    if (state.saving === 0) setSavingIndicator(false);
+  }
+}
+
+/* ─── 載入與儲存 ─── */
+async function loadAll() {
+  state.loading = true;
+  setConnectionStatus(true, '載入中…');
+  try {
+    const data = await apiGetAll();
+    state.residents = data.residents ? JSON.parse(data.residents) : [];
+    state.cleaning = data.cleaning ? JSON.parse(data.cleaning) : {};
+    state.assignments = data.assignments ? JSON.parse(data.assignments) : {};
+    state.checkout = data.checkout ? JSON.parse(data.checkout) : {};
+    setConnectionStatus(true, '已連線');
+  } catch (e) {
+    setConnectionStatus(false, '無法連線');
+    showToast('無法從雲端載入資料：' + e.message, 'warn');
+    console.error(e);
+  }
+  state.loading = false;
+}
+
+async function saveResidents() {
+  await apiSetWithRetry('residents', JSON.stringify(state.residents));
+}
+async function saveCleaning() {
+  await apiSetWithRetry('cleaning', JSON.stringify(state.cleaning));
+}
+async function saveAssignments() {
+  await apiSetWithRetry('assignments', JSON.stringify(state.assignments));
+}
+async function saveCheckout() {
+  await apiSetWithRetry('checkout', JSON.stringify(state.checkout));
+}
+
+/* 手動重新載入（給「重新整理」按鈕用）*/
+async function refreshFromCloud() {
+  showToast('正在從雲端同步…', 'info');
+  await loadAll();
+  render();
+  showToast('已更新至最新資料', 'info');
+}
+
+async function loadDemoData() {
+  if (state.residents.length > 0) {
+    if (!confirm('目前已有資料，載入示範資料會「附加」5 筆，是否繼續？')) return;
+  }
+  const demos = [
+    { id: uid(), name: '王雅婷', studentId: 'B1112233', dept: '資訊工程系', event: '程式設計', room: '201', deposit: 'paid', createdAt: Date.now() },
+    { id: uid(), name: '陳柏宇', studentId: 'B1112234', dept: '電機工程系', event: '機器人', room: '201', deposit: 'paid', createdAt: Date.now() },
+    { id: uid(), name: '林思妤', studentId: 'B1112235', dept: '視覺傳達系', event: '海報設計', room: '202', deposit: 'unpaid', createdAt: Date.now() },
+    { id: uid(), name: '張哲瑋', studentId: 'B1112236', dept: '機械工程系', event: 'CAD 製圖', room: '202', deposit: 'paid', createdAt: Date.now() },
+    { id: uid(), name: '黃詩涵', studentId: 'B1112237', dept: '應用外語系', event: '英語演講', room: '203', deposit: 'paid', createdAt: Date.now() }
+  ];
+  state.residents.push(...demos);
+  await saveResidents();
+  showToast('已載入示範資料', 'info');
+  render();
+}
+
+/* ─── Helpers ─── */
+function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36); }
+
+function getCurrentWeek() {
+  // ISO week
+  const d = new Date();
+  d.setHours(0,0,0,0);
+  d.setDate(d.getDate() + 4 - (d.getDay() || 7));
+  const yearStart = new Date(d.getFullYear(), 0, 1);
+  const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return `${d.getFullYear()}-W${String(weekNo).padStart(2,'0')}`;
+}
+
+function getWeekDeadline() {
+  // 本週日 23:59:59
+  const now = new Date();
+  const day = now.getDay(); // 0=Sun
+  const daysUntilSunday = day === 0 ? 0 : (7 - day);
+  const sunday = new Date(now);
+  sunday.setDate(now.getDate() + daysUntilSunday);
+  sunday.setHours(23, 59, 59, 999);
+  return sunday;
+}
+
+function ckKey(week, task) { return `${week}-${task}`; }
+
+/* 從 ISO 週次字串「2026-W21」解出可比較的數字（用於輪流序）*/
+function weekNumber(weekStr) {
+  // e.g. "2026-W21" → 2026 * 100 + 21
+  const m = weekStr.match(/^(\d{4})-W(\d{2})$/);
+  if (!m) return 0;
+  return parseInt(m[1]) * 100 + parseInt(m[2]);
+}
+
+/* 依姓名排序後，按週次輪流分配 4 項任務給 4 個人。
+   傳回 { hallway: id, toilet: id, bathroom: id, trash: id } 或 null（人數 < 4）*/
+function computeRotation(weekStr) {
+  const sorted = [...state.residents].sort((a, b) =>
+    a.name.localeCompare(b.name, 'zh-Hant'));
+  if (sorted.length < 4) return null;
+
+  const n = sorted.length;
+  const wn = weekNumber(weekStr);
+  // 起始偏移 = (週次 * 4) mod n，每週往後推 4 人
+  const offset = (wn * 4) % n;
+  const out = {};
+  TASKS.forEach((task, i) => {
+    out[task] = sorted[(offset + i) % n].id;
+  });
+  return out;
+}
+
+/* 取得本週分配；若無紀錄則計算輪流並寫回 */
+function getOrCreateAssignment(weekStr) {
+  if (state.assignments[weekStr]) return state.assignments[weekStr];
+  const auto = computeRotation(weekStr);
+  if (auto) {
+    state.assignments[weekStr] = auto;
+    saveAssignments();
+  }
+  return state.assignments[weekStr] || {};
+}
+
+function fmtDateTime(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+function showToast(msg, type = 'info') {
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.textContent = msg;
+  document.getElementById('toastContainer').appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(20px)'; }, 2500);
+  setTimeout(() => t.remove(), 2900);
+}
+
+/* ════════════════ Render Functions ════════════════ */
+
+function render() {
+  renderResidents();
+  renderCleaning();
+  renderCheckout();
+  renderRooms();
+  renderCounts();
+}
+
+function renderCounts() {
+  document.getElementById('residentCount').textContent = state.residents.length;
+  const overdue = countOverdue();
+  document.getElementById('cleaningOverdueCount').textContent = overdue;
+  const active = state.residents.filter(r => {
+    const c = state.checkout[r.id];
+    return c && (c.report || c.inspect || c.refund) && !c.deleteNumber;
+  }).length;
+  document.getElementById('checkoutCount').textContent = active;
+  const rooms = [...new Set(state.residents.map(r => r.room))];
+  document.getElementById('roomCount').textContent = rooms.length;
+}
+
+/* ─── Residents Table ─── */
+function getFilteredResidents() {
+  const q = document.getElementById('searchInput').value.toLowerCase().trim();
+  const dep = document.getElementById('filterDeposit').value;
+  const room = document.getElementById('filterRoom').value;
+  return state.residents.filter(r => {
+    if (dep && r.deposit !== dep) return false;
+    if (room && r.room !== room) return false;
+    if (!q) return true;
+    return (r.name + r.studentId + r.dept + r.event + r.room).toLowerCase().includes(q);
+  });
+}
+
+function renderResidents() {
+  // populate room filter
+  const rooms = [...new Set(state.residents.map(r => r.room))].sort();
+  const filterRoom = document.getElementById('filterRoom');
+  const currentVal = filterRoom.value;
+  filterRoom.innerHTML = '<option value="">全部房號</option>' +
+    rooms.map(r => `<option value="${r}" ${r===currentVal?'selected':''}>${r}</option>`).join('');
+
+  const list = getFilteredResidents();
+  const tb = document.getElementById('residentTable');
+
+  if (list.length === 0) {
+    tb.innerHTML = `<tr><td colspan="7"><div class="empty-state"><span class="mark">∅</span><div>${state.residents.length === 0 ? '尚無入住資料，請點擊右上角「新增入住」' : '無符合條件的結果'}</div></div></td></tr>`;
+  } else {
+    tb.innerHTML = list.map(r => `
+      <tr>
+        <td class="name-cell">${escapeHtml(r.name)}</td>
+        <td class="id-cell">${escapeHtml(r.studentId)}</td>
+        <td>${escapeHtml(r.dept)}</td>
+        <td>${escapeHtml(r.event || '—')}</td>
+        <td>${escapeHtml(r.room)}</td>
+        <td>${depositBadge(r.deposit)}</td>
+        <td>
+          <div class="row-actions" style="justify-content:flex-end;">
+            <button onclick="editResident('${r.id}')">編輯</button>
+            <button class="danger" onclick="deleteResident('${r.id}')">刪除</button>
+          </div>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  // stats
+  document.getElementById('statTotal').innerHTML = `${state.residents.length}<span class="unit">人</span>`;
+  document.getElementById('statPaid').innerHTML = `${state.residents.filter(r=>r.deposit==='paid').length}<span class="unit">人</span>`;
+  document.getElementById('statUnpaid').innerHTML = `${state.residents.filter(r=>r.deposit==='unpaid').length}<span class="unit">人</span>`;
+  document.getElementById('statRefunded').innerHTML = `${state.residents.filter(r=>r.deposit==='refunded').length}<span class="unit">人</span>`;
+}
+
+function depositBadge(s) {
+  if (s === 'paid') return '<span class="badge paid">●  已繳</span>';
+  if (s === 'refunded') return '<span class="badge refunded">●  已退</span>';
+  return '<span class="badge unpaid">●  未繳</span>';
+}
+
+function escapeHtml(s) {
+  if (s == null) return '';
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+/* ─── Cleaning (per-person) ─── */
+function countOverdue() {
+  const now = new Date();
+  const week = getCurrentWeek();
+  const deadline = getWeekDeadline();
+  const isPastDeadline = now > deadline;
+  if (!isPastDeadline) return 0;
+  const assign = state.assignments[week] || {};
+  let count = 0;
+  TASKS.forEach(task => {
+    if (!assign[task]) return;       // 未分配的不算逾期
+    const rec = state.cleaning[ckKey(week, task)];
+    if (!rec || !rec.done) count++;
+  });
+  return count;
+}
+
+function renderCleaning() {
+  const week = getCurrentWeek();
+  document.getElementById('weekLabel').textContent = week.replace('-', ' · ');
+  const deadline = getWeekDeadline();
+  const now = new Date();
+  const diff = deadline - now;
+  let countdownText, urgent = false;
+  if (diff < 0) {
+    countdownText = '已逾期';
+    urgent = true;
+  } else {
+    const days = Math.floor(diff / 86400000);
+    const hours = Math.floor((diff % 86400000) / 3600000);
+    const mins = Math.floor((diff % 3600000) / 60000);
+    if (days > 0) countdownText = `${days} 天 ${hours} 小時`;
+    else if (hours > 0) { countdownText = `${hours} 小時 ${mins} 分`; urgent = hours < 12; }
+    else { countdownText = `${mins} 分鐘`; urgent = true; }
+  }
+  const cd = document.getElementById('countdownLabel');
+  cd.textContent = countdownText;
+  cd.classList.toggle('urgent', urgent);
+
+  // 自動排班（若本週尚無紀錄且人數 ≥ 4）
+  const assign = getOrCreateAssignment(week);
+
+  // Overdue notice
+  const overdueCount = countOverdue();
+  const noticeEl = document.getElementById('overdueNotice');
+  if (overdueCount > 0) {
+    noticeEl.innerHTML = `
+      <div class="notif-banner">
+        <div class="icon">!</div>
+        <div class="content">
+          <div class="title">打掃逾期通知</div>
+          <div class="desc">本週共有 <strong>${overdueCount}</strong> 項打掃任務逾期未完成（截止時間：每週日 23:59）。請值勤人員盡速完成並補登紀錄。</div>
+        </div>
+      </div>`;
+  } else {
+    noticeEl.innerHTML = '';
+  }
+
+  const grid = document.getElementById('dutyGrid');
+  const restEl = document.getElementById('restList');
+
+  if (state.residents.length === 0) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><span class="mark">∅</span><div>尚無入住資料，請先新增入住者</div></div>`;
+    restEl.innerHTML = '';
+    return;
+  }
+  if (state.residents.length < 4) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><span class="mark">∅</span><div>住宿者人數不足 4 人，無法自動排班<br><span style="font-size:12px; color:var(--ink-mute);">目前 ${state.residents.length} 人，至少需要 4 人</span></div></div>`;
+    restEl.innerHTML = '';
+    return;
+  }
+
+  const isPastDeadline = now > deadline;
+
+  // 渲染四張任務卡
+  grid.innerHTML = TASKS.map(task => {
+    const rid = assign[task];
+    const person = rid ? state.residents.find(r => r.id === rid) : null;
+    const rec = state.cleaning[ckKey(week, task)];
+    const done = rec && rec.done;
+    const overdue = isPastDeadline && !done && rid;
+    const cardClass = 'duty-card' + (done ? ' done' : '') + (overdue ? ' overdue' : '');
+    const statusText = done
+      ? `已完成 · ${fmtDateTime(rec.ts)}`
+      : (overdue ? '逾期未完成' : (rid ? '待完成' : '未指派'));
+    const statusClass = done ? 'done' : (overdue ? 'overdue' : '');
+
+    return `
+      <div class="${cardClass}">
+        <div class="duty-task-row">
+          <div class="duty-task">
+            <span class="icon">${TASK_ICONS[task]}</span>${TASK_LABELS[task]}
+          </div>
+          <div class="duty-check ${done ? 'checked' : ''}" onclick="toggleClean('${task}')" title="${done ? '取消勾選' : '標記完成'}"></div>
+        </div>
+        <div class="duty-person ${person ? '' : 'unassigned'}" onclick="openPersonPicker(event, '${task}')">
+          <div class="avatar-sm">${person ? escapeHtml(person.name.charAt(0)) : '?'}</div>
+          <div class="person-info">
+            <div class="person-name">${person ? escapeHtml(person.name) : '尚未指派'}</div>
+            <div class="person-meta">${person ? escapeHtml(person.studentId) + ' · 房號 ' + escapeHtml(person.room) : '點擊指派負責人'}</div>
+          </div>
+          <div class="change-hint">更換</div>
+        </div>
+        <div class="duty-status ${statusClass}">${statusText}</div>
+      </div>
+    `;
+  }).join('');
+
+  // 休息名單
+  const assignedIds = new Set(Object.values(assign).filter(Boolean));
+  const resting = state.residents.filter(r => !assignedIds.has(r.id));
+  if (resting.length > 0) {
+    restEl.innerHTML = `
+      <div class="rest-section">
+        <h3>本週休息 <span class="it">/ Off-duty</span></h3>
+        <p class="lead">本週共 ${resting.length} 位住宿者無打掃任務。</p>
+        <div class="rest-chips">
+          ${resting.map(r => `
+            <div class="rest-chip">
+              <span>${escapeHtml(r.name)}</span>
+              <span class="room-tag">${escapeHtml(r.room)}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  } else {
+    restEl.innerHTML = '';
+  }
+}
+
+async function toggleClean(task) {
+  const week = getCurrentWeek();
+  const assign = state.assignments[week] || {};
+  if (!assign[task]) {
+    showToast('請先指派負責人', 'warn');
+    return;
+  }
+  const k = ckKey(week, task);
+  const rec = state.cleaning[k];
+  if (rec && rec.done) {
+    delete state.cleaning[k];
+    showToast(`已取消勾選：${TASK_LABELS[task]}`, 'info');
+  } else {
+    state.cleaning[k] = { done: true, ts: Date.now() };
+    showToast(`已完成：${TASK_LABELS[task]}`, 'info');
+  }
+  await saveCleaning();
+  renderCleaning();
+  renderCounts();
+}
+
+/* ─── 手動指派人員 (彈出選單) ─── */
+let currentPicker = null;
+function closePicker() {
+  if (currentPicker) { currentPicker.remove(); currentPicker = null; }
+  document.removeEventListener('click', onPickerOutsideClick, true);
+}
+function onPickerOutsideClick(e) {
+  if (currentPicker && !currentPicker.contains(e.target)) closePicker();
+}
+function openPersonPicker(event, task) {
+  event.stopPropagation();
+  closePicker();
+  const week = getCurrentWeek();
+  const assign = state.assignments[week] || {};
+  const currentId = assign[task];
+
+  const picker = document.createElement('div');
+  picker.className = 'person-picker';
+  const sorted = [...state.residents].sort((a,b) => a.name.localeCompare(b.name, 'zh-Hant'));
+  picker.innerHTML = sorted.map(r => `
+    <div class="picker-item ${r.id === currentId ? 'selected' : ''}" onclick="assignPerson('${task}','${r.id}')">
+      <span>${escapeHtml(r.name)}</span>
+      <span class="pi-meta">${escapeHtml(r.room)}</span>
+    </div>
+  `).join('') + (currentId ? '<div class="picker-clear" onclick="assignPerson(\''+task+'\', null)">✕ 清除指派</div>' : '');
+
+  // 定位
+  const target = event.currentTarget;
+  const rect = target.getBoundingClientRect();
+  picker.style.left = (window.scrollX + rect.left) + 'px';
+  picker.style.top = (window.scrollY + rect.bottom + 6) + 'px';
+  document.body.appendChild(picker);
+  currentPicker = picker;
+  setTimeout(() => document.addEventListener('click', onPickerOutsideClick, true), 0);
+}
+
+async function assignPerson(task, residentId) {
+  const week = getCurrentWeek();
+  if (!state.assignments[week]) state.assignments[week] = {};
+  if (residentId === null || residentId === 'null') {
+    delete state.assignments[week][task];
+    showToast(`已清除 ${TASK_LABELS[task]} 指派`, 'info');
+  } else {
+    state.assignments[week][task] = residentId;
+    const p = state.residents.find(r => r.id === residentId);
+    showToast(`已指派 ${p?.name || ''} 為 ${TASK_LABELS[task]} 負責人`, 'info');
+  }
+  closePicker();
+  await saveAssignments();
+  renderCleaning();
+  renderCounts();
+}
+
+/* 重新自動排班 (覆寫本週) */
+async function autoAssignWeek() {
+  const week = getCurrentWeek();
+  if (state.residents.length < 4) {
+    showToast('住宿者人數不足 4 人，無法排班', 'warn');
+    return;
+  }
+  if (!confirm('將以姓名順序自動重新排班本週的四項任務，是否繼續？\n（已勾選的完成紀錄不會被清除）')) return;
+  const auto = computeRotation(week);
+  state.assignments[week] = auto;
+  await saveAssignments();
+  showToast('已重新排班', 'info');
+  renderCleaning();
+  renderCounts();
+}
+
+/* ─── Checkout ─── */
+function renderCheckout() {
+  const list = document.getElementById('checkoutList');
+  if (state.residents.length === 0) {
+    list.innerHTML = `<div class="empty-state"><span class="mark">∅</span><div>尚無住宿者資料</div></div>`;
+    document.getElementById('checkoutInProgress').innerHTML = `0<span class="unit">人</span>`;
+    document.getElementById('checkoutCompleted').innerHTML = `0<span class="unit">人</span>`;
+    document.getElementById('checkoutPendingRefund').innerHTML = `0<span class="unit">人</span>`;
+    return;
+  }
+
+  let inProgress = 0, completed = 0, pendingRefund = 0;
+  state.residents.forEach(r => {
+    const c = state.checkout[r.id] || {};
+    if (c.deleteNumber) completed++;
+    else if (c.report || c.inspect || c.refund) {
+      inProgress++;
+      if (c.inspect && !c.refund) pendingRefund++;
+    }
+  });
+
+  document.getElementById('checkoutInProgress').innerHTML = `${inProgress}<span class="unit">人</span>`;
+  document.getElementById('checkoutCompleted').innerHTML = `${completed}<span class="unit">人</span>`;
+  document.getElementById('checkoutPendingRefund').innerHTML = `${pendingRefund}<span class="unit">人</span>`;
+
+  list.innerHTML = state.residents.map(r => {
+    const c = state.checkout[r.id] || {};
+    const initial = r.name.charAt(0);
+    return `
+      <div class="checkout-card">
+        <div class="checkout-head">
+          <div class="checkout-name">
+            <div class="avatar">${escapeHtml(initial)}</div>
+            <div class="info">
+              <h3>${escapeHtml(r.name)}</h3>
+              <div class="meta">${escapeHtml(r.studentId)} · 房號 ${escapeHtml(r.room)} · ${escapeHtml(r.dept)}</div>
+            </div>
+          </div>
+          ${c.deleteNumber ? '<span class="badge refunded">● 流程完成</span>' :
+            (c.refund ? '<span class="badge paid">● 待刪除號碼</span>' :
+            (c.inspect ? '<span class="badge unpaid">● 待領押金</span>' :
+            (c.report ? '<span class="badge paid">● 進行中</span>' : '')))}
+        </div>
+        <div class="steps">
+          ${STEPS.map((s, i) => `
+            <div class="step ${c[s] ? 'done' : ''}" onclick="toggleCheckoutStep('${r.id}','${s}')">
+              <div class="step-num">STEP ${i+1}</div>
+              <div class="step-name">${STEP_LABELS[s]}</div>
+              <div class="step-time">${c[s] ? fmtDateTime(c[s]) : '待處理'}</div>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function toggleCheckoutStep(rid, step) {
+  if (!state.checkout[rid]) state.checkout[rid] = {};
+  const c = state.checkout[rid];
+  if (c[step]) {
+    c[step] = null;
+    showToast(`已取消：${STEP_LABELS[step]}`, 'info');
+  } else {
+    c[step] = Date.now();
+    showToast(`已完成：${STEP_LABELS[step]}`, 'info');
+    // 自動將押金狀態同步為已退
+    if (step === 'refund') {
+      const res = state.residents.find(r => r.id === rid);
+      if (res && res.deposit === 'paid') {
+        res.deposit = 'refunded';
+        await saveResidents();
+      }
+    }
+  }
+  await saveCheckout();
+  render();
+}
+
+/* ─── Rooms ─── */
+function renderRooms() {
+  const grid = document.getElementById('roomsGrid');
+  const rooms = [...new Set(state.residents.map(r => r.room))].sort();
+
+  if (rooms.length === 0) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><span class="mark">∅</span><div>尚無寢室資料</div></div>`;
+    return;
+  }
+
+  grid.innerHTML = rooms.map(room => {
+    const residents = state.residents.filter(r => r.room === room);
+    return `
+      <div class="room-card" onclick="showRoomDetail('${room}')">
+        <div class="room-num"><span class="lbl">Room</span> ${escapeHtml(room)}</div>
+        <div class="residents">
+          ${residents.map(r => `
+            <div class="resident-row">
+              <span class="dot"></span>
+              <span>${escapeHtml(r.name)}</span>
+              <span class="dept">${escapeHtml(r.dept.slice(0,4))}</span>
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function showRoomDetail(room) {
+  const residents = state.residents.filter(r => r.room === room);
+  document.getElementById('roomDetailTitle').innerHTML = `寢室 <span class="it">${escapeHtml(room)}</span>`;
+  document.getElementById('roomDetailBody').innerHTML = `
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      ${residents.map(r => `
+        <div style="padding:16px; border:1px solid var(--border); border-radius:var(--radius-lg); background:var(--bg);">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px;">
+            <div style="font-family: 'Noto Serif TC', serif; font-size:20px; font-weight:500;">${escapeHtml(r.name)}</div>
+            ${depositBadge(r.deposit)}
+          </div>
+          <div style="font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--ink-soft); line-height:1.8;">
+            編號 · ${escapeHtml(r.studentId)}<br>
+            科系 · <span style="font-family:'Noto Serif TC',serif;">${escapeHtml(r.dept)}</span><br>
+            比賽 · <span style="font-family:'Noto Serif TC',serif;">${escapeHtml(r.event || '—')}</span>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  document.getElementById('roomDetailModal').classList.add('show');
+}
+
+function closeRoomDetail() {
+  document.getElementById('roomDetailModal').classList.remove('show');
+}
+
+/* ════════════════ CRUD ════════════════ */
+function openResidentModal() {
+  state.editingId = null;
+  document.getElementById('modalTitle').innerHTML = '新增 <span class="it">入住者</span>';
+  ['f_name','f_studentId','f_dept','f_event','f_room'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f_deposit').value = 'unpaid';
+  document.getElementById('residentModal').classList.add('show');
+  setTimeout(() => document.getElementById('f_name').focus(), 100);
+}
+
+function closeResidentModal() {
+  document.getElementById('residentModal').classList.remove('show');
+}
+
+function editResident(id) {
+  const r = state.residents.find(x => x.id === id);
+  if (!r) return;
+  state.editingId = id;
+  document.getElementById('modalTitle').innerHTML = '編輯 <span class="it">入住者</span>';
+  document.getElementById('f_name').value = r.name;
+  document.getElementById('f_studentId').value = r.studentId;
+  document.getElementById('f_dept').value = r.dept;
+  document.getElementById('f_event').value = r.event || '';
+  document.getElementById('f_room').value = r.room;
+  document.getElementById('f_deposit').value = r.deposit;
+  document.getElementById('residentModal').classList.add('show');
+}
+
+async function saveResident() {
+  const name = document.getElementById('f_name').value.trim();
+  const studentId = document.getElementById('f_studentId').value.trim();
+  const dept = document.getElementById('f_dept').value.trim();
+  const event = document.getElementById('f_event').value.trim();
+  const room = document.getElementById('f_room').value.trim();
+  const deposit = document.getElementById('f_deposit').value;
+
+  if (!name || !studentId || !dept || !room) {
+    showToast('請填寫必要欄位：姓名、編號、科系、房號', 'warn');
+    return;
+  }
+
+  if (state.editingId) {
+    const r = state.residents.find(x => x.id === state.editingId);
+    Object.assign(r, { name, studentId, dept, event, room, deposit });
+    showToast('已更新入住資料', 'info');
+  } else {
+    state.residents.push({ id: uid(), name, studentId, dept, event, room, deposit, createdAt: Date.now() });
+    showToast('已新增入住者', 'info');
+  }
+  await saveResidents();
+  closeResidentModal();
+  render();
+}
+
+async function deleteResident(id) {
+  const r = state.residents.find(x => x.id === id);
+  if (!r) return;
+  if (!confirm(`確定要刪除「${r.name}」的入住資料嗎？此操作無法復原。`)) return;
+  state.residents = state.residents.filter(x => x.id !== id);
+  delete state.checkout[id];
+  await saveResidents();
+  await saveCheckout();
+  showToast('已刪除入住資料', 'warn');
+  render();
+}
+
+/* ─── CSV Export ─── */
+function exportCSV() {
+  const list = getFilteredResidents();
+  if (list.length === 0) { showToast('無資料可匯出', 'warn'); return; }
+  const headers = ['姓名','編號','科系','比賽項目','房號','押金狀態'];
+  const depMap = { paid:'已繳', unpaid:'未繳', refunded:'已退' };
+  const rows = list.map(r => [r.name, r.studentId, r.dept, r.event || '', r.room, depMap[r.deposit]]);
+  const csv = '\uFEFF' + [headers, ...rows]
+    .map(row => row.map(cell => `"${String(cell).replace(/"/g,'""')}"`).join(','))
+    .join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const ts = new Date().toISOString().slice(0,10);
+  a.href = url; a.download = `dorm-residents-${ts}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast(`已匯出 ${list.length} 筆資料`, 'info');
+}
+
+/* ════════════════ Tab Navigation ════════════════ */
+document.getElementById('tabNav').addEventListener('click', e => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('section-' + btn.dataset.tab).classList.add('active');
+});
+
+/* ════════════════ Search & Filter ════════════════ */
+document.getElementById('searchInput').addEventListener('input', renderResidents);
+document.getElementById('filterDeposit').addEventListener('change', renderResidents);
+document.getElementById('filterRoom').addEventListener('change', renderResidents);
+
+/* ════════════════ Theme Toggle ════════════════ */
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const icon = document.getElementById('themeIcon');
+  if (theme === 'dark') {
+    icon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  } else {
+    icon.innerHTML = '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+  }
+  try { localStorage.setItem('dorm:theme', theme); } catch(e){}
+}
+
+document.getElementById('themeToggle').addEventListener('click', () => {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  applyTheme(cur === 'light' ? 'dark' : 'light');
+});
+
+// Initial theme
+try {
+  const saved = localStorage.getItem('dorm:theme');
+  applyTheme(saved || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+} catch(e) { applyTheme('light'); }
+
+/* ════════════════ Click outside modal to close ════════════════ */
+document.querySelectorAll('.modal-backdrop').forEach(bd => {
+  bd.addEventListener('click', e => { if (e.target === bd) bd.classList.remove('show'); });
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.modal-backdrop.show').forEach(m => m.classList.remove('show'));
+});
+
+/* ════════════════ Init ════════════════ */
+(async function init() {
+  // 先渲染空畫面，讓 UI 不會卡住
+  render();
+  setConnectionStatus(false, '連線中…');
+  await loadAll();
+  render();
+
+  // 每分鐘更新倒數與徽章
+  setInterval(() => {
+    if (document.getElementById('section-cleaning').classList.contains('active')) {
+      renderCleaning();
+    }
+    renderCounts();
+  }, 60000);
+
+  // 每 60 秒自動從雲端拉一次資料（讓多人同步）
+  setInterval(async () => {
+    if (state.saving > 0) return;  // 正在儲存時跳過，避免覆蓋
+    try {
+      const data = await apiGetAll();
+      const newResidents = data.residents ? JSON.parse(data.residents) : [];
+      const newCleaning = data.cleaning ? JSON.parse(data.cleaning) : {};
+      const newAssignments = data.assignments ? JSON.parse(data.assignments) : {};
+      const newCheckout = data.checkout ? JSON.parse(data.checkout) : {};
+      // 只在內容有差異時才重繪
+      const changed =
+        JSON.stringify(newResidents) !== JSON.stringify(state.residents) ||
+        JSON.stringify(newCleaning) !== JSON.stringify(state.cleaning) ||
+        JSON.stringify(newAssignments) !== JSON.stringify(state.assignments) ||
+        JSON.stringify(newCheckout) !== JSON.stringify(state.checkout);
+      if (changed) {
+        state.residents = newResidents;
+        state.cleaning = newCleaning;
+        state.assignments = newAssignments;
+        state.checkout = newCheckout;
+        render();
+      }
+      setConnectionStatus(true, '已連線');
+    } catch (e) {
+      setConnectionStatus(false, '無法同步');
+    }
+  }, 60000);
+})();
+</script>
+</body>
+</html>
