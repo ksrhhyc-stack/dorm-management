@@ -317,7 +317,7 @@ main {
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  overflow-x: auto;
 }
 table {
   width: 100%;
@@ -369,6 +369,7 @@ tbody tr:hover { background: var(--bg-soft); }
 .badge.paid { background: color-mix(in srgb, var(--success) 12%, transparent); color: var(--success); border-color: color-mix(in srgb, var(--success) 30%, transparent); }
 .badge.unpaid { background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, transparent); }
 .badge.refunded { background: color-mix(in srgb, var(--gold) 12%, transparent); color: var(--gold); border-color: color-mix(in srgb, var(--gold) 30%, transparent); }
+.badge, .row-actions button { white-space: nowrap; }
 .row-actions { display: flex; gap: 6px; }
 .row-actions button {
   padding: 5px 10px;
@@ -1027,6 +1028,50 @@ tbody tr:hover { background: var(--bg-soft); }
   .tab-nav { padding: 0 20px; }
 }
 
+/* 手機：標題列縮窄；名單改成一人一張卡片，編輯／刪除一定在畫面內 */
+@media (max-width: 700px) {
+  .header-inner { gap: 12px; }
+  .brand-sub { display: none; }
+  .brand-mark { font-size: 22px; white-space: nowrap; }
+  .header-actions { gap: 8px; }
+  .icon-btn { flex-shrink: 0; }
+  .conn-status { padding: 6px 10px; white-space: nowrap; position: relative; }
+  /* 儲存中提示浮在狀態列下方，不佔寬度 */
+  .saving-indicator {
+    position: absolute; top: 100%; right: 10px;
+    border-left: none; padding: 0; margin: 0;
+    pointer-events: none;
+  }
+
+  .table-wrap table, .table-wrap tbody { display: block; }
+  .table-wrap thead { display: none; }
+  .table-wrap tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 16px;
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-wrap tr:last-child { border-bottom: none; }
+  .table-wrap td { padding: 0; border: none; min-width: 0; overflow-wrap: anywhere; }
+  .table-wrap td[colspan] { grid-column: 1 / -1; }
+  .table-wrap td[data-label]::before {
+    content: attr(data-label);
+    margin-right: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-mute);
+  }
+  .name-cell { order: -2; font-size: 18px; }
+  .deposit-cell { order: -1; justify-self: end; align-self: center; }
+  .actions-cell { grid-column: 1 / -1; margin-top: 8px; }
+  .row-actions button { flex: 1; min-height: 44px; font-size: 14px; }
+}
+@media (max-width: 360px) {
+  .header-inner { padding: 14px 12px; gap: 8px; }
+  .brand-mark { font-size: 19px; }
+}
+
 /* Hidden helper */
 .hidden { display: none !important; }
 </style>
@@ -1678,12 +1723,12 @@ function renderResidents() {
     tb.innerHTML = list.map(r => `
       <tr>
         <td class="name-cell">${escapeHtml(r.name)}</td>
-        <td class="id-cell">${escapeHtml(r.studentId)}</td>
-        <td>${escapeHtml(r.dept)}</td>
-        <td>${escapeHtml(r.event || '—')}</td>
-        <td>${escapeHtml(r.room)}</td>
-        <td>${depositBadge(r.deposit)}</td>
-        <td>
+        <td class="id-cell" data-label="編號">${escapeHtml(r.studentId)}</td>
+        <td data-label="科系">${escapeHtml(r.dept)}</td>
+        <td data-label="比賽">${escapeHtml(r.event || '—')}</td>
+        <td data-label="房號">${escapeHtml(r.room)}</td>
+        <td class="deposit-cell">${depositBadge(r.deposit)}</td>
+        <td class="actions-cell">
           <div class="row-actions" style="justify-content:flex-end;">
             <button data-id="${escapeHtml(r.id)}" onclick="editResident(this.dataset.id)">編輯</button>
             <button class="danger" data-id="${escapeHtml(r.id)}" onclick="deleteResident(this.dataset.id)">刪除</button>
