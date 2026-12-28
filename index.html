@@ -1456,7 +1456,15 @@ function parseCloud(data) {
     assignments: data.assignments ? JSON.parse(data.assignments) : {},
     checkout: data.checkout ? JSON.parse(data.checkout) : {}
   };
-  if (!Array.isArray(parsed.residents)) throw new Error('雲端名單格式不正確');
+  if (!Array.isArray(parsed.residents) || parsed.residents.some(r => !r || typeof r !== 'object')) {
+    throw new Error('雲端名單格式不正確');
+  }
+  // 文字欄位一律轉成字串，格式異常的資料不會讓畫面出錯
+  parsed.residents = parsed.residents.map(r => {
+    const out = { ...r };
+    ['id', 'name', 'studentId', 'dept', 'event', 'room'].forEach(k => { out[k] = String(out[k] ?? ''); });
+    return out;
+  });
   return parsed;
 }
 
@@ -1659,7 +1667,7 @@ function renderResidents() {
   const filterRoom = document.getElementById('filterRoom');
   const currentVal = filterRoom.value;
   filterRoom.innerHTML = '<option value="">全部房號</option>' +
-    rooms.map(r => `<option value="${r}" ${r===currentVal?'selected':''}>${r}</option>`).join('');
+    rooms.map(r => `<option value="${escapeHtml(r)}" ${r===currentVal?'selected':''}>${escapeHtml(r)}</option>`).join('');
 
   const list = getFilteredResidents();
   const tb = document.getElementById('residentTable');
@@ -1677,8 +1685,8 @@ function renderResidents() {
         <td>${depositBadge(r.deposit)}</td>
         <td>
           <div class="row-actions" style="justify-content:flex-end;">
-            <button onclick="editResident('${r.id}')">編輯</button>
-            <button class="danger" onclick="deleteResident('${r.id}')">刪除</button>
+            <button data-id="${escapeHtml(r.id)}" onclick="editResident(this.dataset.id)">編輯</button>
+            <button class="danger" data-id="${escapeHtml(r.id)}" onclick="deleteResident(this.dataset.id)">刪除</button>
           </div>
         </td>
       </tr>
@@ -1876,7 +1884,7 @@ function openPersonPicker(event, task) {
   picker.className = 'person-picker';
   const sorted = [...state.residents].sort((a,b) => a.name.localeCompare(b.name, 'zh-Hant'));
   picker.innerHTML = sorted.map(r => `
-    <div class="picker-item ${r.id === currentId ? 'selected' : ''}" onclick="assignPerson('${task}','${r.id}')">
+    <div class="picker-item ${r.id === currentId ? 'selected' : ''}" data-id="${escapeHtml(r.id)}" onclick="assignPerson('${task}', this.dataset.id)">
       <span>${escapeHtml(r.name)}</span>
       <span class="pi-meta">${escapeHtml(r.room)}</span>
     </div>
@@ -1972,7 +1980,7 @@ function renderCheckout() {
         </div>
         <div class="steps">
           ${STEPS.map((s, i) => `
-            <div class="step ${c[s] ? 'done' : ''}" onclick="toggleCheckoutStep('${r.id}','${s}')">
+            <div class="step ${c[s] ? 'done' : ''}" data-id="${escapeHtml(r.id)}" onclick="toggleCheckoutStep(this.dataset.id, '${s}')">
               <div class="step-num">STEP ${i+1}</div>
               <div class="step-name">${STEP_LABELS[s]}</div>
               <div class="step-time">${c[s] ? fmtDateTime(c[s]) : '待處理'}</div>
@@ -2021,7 +2029,7 @@ function renderRooms() {
   grid.innerHTML = rooms.map(room => {
     const residents = state.residents.filter(r => r.room === room);
     return `
-      <div class="room-card" onclick="showRoomDetail('${room}')">
+      <div class="room-card" data-room="${escapeHtml(room)}" onclick="showRoomDetail(this.dataset.room)">
         <div class="room-num"><span class="lbl">Room</span> ${escapeHtml(room)}</div>
         <div class="residents">
           ${residents.map(r => `
