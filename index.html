@@ -1295,6 +1295,9 @@ const TASK_ICONS = { hallway: 'HALL', toilet: 'WC', bathroom: 'BATH', trash: 'TR
 const STEPS = ['report', 'inspect', 'refund', 'deleteNumber'];
 const STEP_LABELS = { report: '回報退宿', inspect: '檢查退宿', refund: '領取押金', deleteNumber: '刪除號碼' };
 
+const DATA_KEYS = ['residents', 'cleaning', 'assignments', 'checkout'];
+const REQUEST_TIMEOUT = 20000;
+
 let state = {
   residents: [],
   cleaning: {},
@@ -1302,9 +1305,16 @@ let state = {
   checkout: {},
   editingId: null,
   loading: true,
-  online: false,
-  saving: 0    // 進行中的儲存請求數
+  loaded: false,   // 是否曾成功讀到雲端資料；沒有的話一律不准存檔
+  online: false
 };
+
+let confirmed = {};             // 雲端上確定有的內容（各 key 的 JSON 字串），存檔失敗時用來還原
+const dirty = new Set();        // 已改動、等待存檔的 key
+let flushing = false;           // 背景存檔進行中
+let localRev = 0;               // 每次本機改動 +1，用來丟棄過時的讀取結果
+let syncPromise = null;         // 進行中的讀取
+let autoAssignTried = null;     // 已嘗試自動排班存檔的週次，避免失敗後無限重試
 
 /* ─── API 連線層 ─── */
 function setConnectionStatus(online, msg) {
@@ -1324,19 +1334,19 @@ function setSavingIndicator(active) {
 
 async function apiGetAll() {
   const url = API_URL + '?action=getAll&_t=' + Date.now();
-  const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+  const res = await fetch(url, { method: 'GET', redirect: 'follow', signal: AbortSignal.timeout(REQUEST_TIMEOUT) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   return await res.json();
 }
 
 /* 用 text/plain 避開 CORS preflight，Apps Script 仍能正常讀到 body */
 async function apiSet(key, value) {
-  const body = JSON.stringify({ action: 'set', key, value });
   const res = await fetch(API_URL, {
     method: 'POST',
-    body: body,
+    body: JSON.stringify({ action: 'set', key, value }),
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    redirect: 'follow'
+    redirect: 'follow',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT)
   });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const data = await res.json();
@@ -1344,72 +1354,171 @@ async function apiSet(key, value) {
   return data;
 }
 
-/* 帶重試的 set */
-async function apiSetWithRetry(key, value, retries = 1) {
-  state.saving++;
-  setSavingIndicator(true);
+async function apiSetWithRetry(key, value) {
   try {
-    try {
-      await apiSet(key, value);
-      setConnectionStatus(true, '已同步');
-    } catch (e) {
-      if (retries > 0) {
-        await new Promise(r => setTimeout(r, 800));
-        await apiSet(key, value);
-        setConnectionStatus(true, '已同步');
-      } else throw e;
-    }
+    return await apiSet(key, value);
   } catch (e) {
-    setConnectionStatus(false, '同步失敗');
-    showToast('儲存失敗：' + e.message, 'warn');
-    console.error(e);
-  } finally {
-    state.saving--;
-    if (state.saving === 0) setSavingIndicator(false);
+    await new Promise(r => setTimeout(r, 800));
+    return await apiSet(key, value);
   }
 }
 
-/* ─── 載入與儲存 ─── */
+/* ─── 背景存檔 ───
+   畫面先更新，commit() 再把改動排進佇列，一次只送一筆，確保順序正確。
+   同一份資料在等待期間又被改，只會送出最新的內容。*/
+function hasPendingSave() { return flushing || dirty.size > 0; }
+
+function commit(...keys) {
+  localRev++;
+  keys.forEach(k => dirty.add(k));
+  flushSaves();
+}
+
+async function flushSaves() {
+  if (flushing) return;
+  flushing = true;
+  setSavingIndicator(true);
+  let failed = false;
+  try {
+    while (dirty.size > 0) {
+      const key = dirty.values().next().value;
+      dirty.delete(key);
+      const value = JSON.stringify(state[key]);
+      if (value === confirmed[key]) continue;
+      await apiSetWithRetry(key, value);
+      confirmed[key] = value;
+    }
+    setConnectionStatus(true, '已同步');
+  } catch (e) {
+    failed = true;
+    console.error(e);
+    dirty.clear();
+    localRev++;
+    restoreConfirmed();
+    setConnectionStatus(false, '同步失敗');
+    showToast('存檔失敗，剛才的改動已還原，請稍後再試一次', 'warn');
+  } finally {
+    flushing = false;
+    setSavingIndicator(false);
+  }
+  if (failed) {
+    render();
+    pollCloud();   // 重新確認雲端上的實際內容
+  }
+}
+
+function restoreConfirmed() {
+  DATA_KEYS.forEach(k => { state[k] = JSON.parse(confirmed[k]); });
+}
+
+/* 還在存檔時關閉網頁，先提醒 */
+window.addEventListener('beforeunload', e => {
+  if (hasPendingSave()) { e.preventDefault(); e.returnValue = ''; }
+});
+
+/* ─── 防呆 ─── */
+/* 沒有成功讀到雲端名單前不准修改，否則空名單會蓋掉雲端資料 */
+function canEdit() {
+  if (state.loaded) return true;
+  showToast('尚未讀到雲端名單，暫時不能修改（避免蓋掉原有資料）', 'warn');
+  return false;
+}
+
+/* 同一個按鈕在短時間內連按，只算第一下 */
+const lastTap = {};
+function isDoubleTap(id, ms = 600) {
+  const now = Date.now();
+  if (now - (lastTap[id] || 0) < ms) return true;
+  lastTap[id] = now;
+  return false;
+}
+
+/* 視窗關閉後，連按的第二下不要點到後面的按鈕 */
+let swallowClicksUntil = 0;
+document.addEventListener('click', e => {
+  if (Date.now() < swallowClicksUntil) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+
+function emptyText(normal) {
+  if (state.loaded) return normal;
+  return state.loading ? '正在讀取雲端資料…' : '讀不到雲端資料，請檢查網路後按右上角重新載入';
+}
+
+/* ─── 載入 ─── */
+function parseCloud(data) {
+  // 回應格式不對時當作失敗，不可當成「空名單」
+  if (!data || data.error || typeof data.residents !== 'string') {
+    throw new Error((data && data.error) || '雲端回應格式不正確');
+  }
+  const parsed = {
+    residents: JSON.parse(data.residents),
+    cleaning: data.cleaning ? JSON.parse(data.cleaning) : {},
+    assignments: data.assignments ? JSON.parse(data.assignments) : {},
+    checkout: data.checkout ? JSON.parse(data.checkout) : {}
+  };
+  if (!Array.isArray(parsed.residents)) throw new Error('雲端名單格式不正確');
+  return parsed;
+}
+
+/* 傳回 true 表示已套用；讀取期間若本機有改動，結果已過時，直接丟棄 */
+function syncFromCloud() {
+  if (syncPromise) return syncPromise;
+  syncPromise = (async () => {
+    if (hasPendingSave()) return false;
+    const rev = localRev;
+    const parsed = parseCloud(await apiGetAll());
+    if (rev !== localRev) return false;
+    const changed = !state.loaded ||
+      DATA_KEYS.some(k => JSON.stringify(parsed[k]) !== JSON.stringify(state[k]));
+    DATA_KEYS.forEach(k => {
+      confirmed[k] = JSON.stringify(parsed[k]);
+      if (changed) state[k] = parsed[k];
+    });
+    state.loaded = true;
+    if (changed) render();
+    return true;
+  })().finally(() => { syncPromise = null; });
+  return syncPromise;
+}
+
 async function loadAll() {
   state.loading = true;
   setConnectionStatus(true, '載入中…');
   try {
-    const data = await apiGetAll();
-    state.residents = data.residents ? JSON.parse(data.residents) : [];
-    state.cleaning = data.cleaning ? JSON.parse(data.cleaning) : {};
-    state.assignments = data.assignments ? JSON.parse(data.assignments) : {};
-    state.checkout = data.checkout ? JSON.parse(data.checkout) : {};
+    await syncFromCloud();
     setConnectionStatus(true, '已連線');
+    return true;
   } catch (e) {
     setConnectionStatus(false, '無法連線');
     showToast('無法從雲端載入資料：' + e.message, 'warn');
     console.error(e);
+    return false;
+  } finally {
+    state.loading = false;
+    render();
   }
-  state.loading = false;
 }
 
-async function saveResidents() {
-  await apiSetWithRetry('residents', JSON.stringify(state.residents));
-}
-async function saveCleaning() {
-  await apiSetWithRetry('cleaning', JSON.stringify(state.cleaning));
-}
-async function saveAssignments() {
-  await apiSetWithRetry('assignments', JSON.stringify(state.assignments));
-}
-async function saveCheckout() {
-  await apiSetWithRetry('checkout', JSON.stringify(state.checkout));
+async function pollCloud() {
+  if (hasPendingSave()) return;
+  try {
+    await syncFromCloud();
+    if (!hasPendingSave()) setConnectionStatus(true, '已連線');
+  } catch (e) {
+    setConnectionStatus(false, '無法同步');
+  }
 }
 
 /* 手動重新載入（給「重新整理」按鈕用）*/
 async function refreshFromCloud() {
+  if (hasPendingSave()) { showToast('還在存檔，請稍後再重新載入', 'info'); return; }
+  if (isDoubleTap('refresh', 1500)) return;
   showToast('正在從雲端同步…', 'info');
-  await loadAll();
-  render();
-  showToast('已更新至最新資料', 'info');
+  if (await loadAll()) showToast('已更新至最新資料', 'info');
 }
 
-async function loadDemoData() {
+function loadDemoData() {
+  if (!canEdit()) return;
   if (state.residents.length > 0) {
     if (!confirm('目前已有資料，載入示範資料會「附加」5 筆，是否繼續？')) return;
   }
@@ -1421,7 +1530,7 @@ async function loadDemoData() {
     { id: uid(), name: '黃詩涵', studentId: 'B1112237', dept: '應用外語系', event: '英語演講', room: '203', deposit: 'paid', createdAt: Date.now() }
   ];
   state.residents.push(...demos);
-  await saveResidents();
+  commit('residents');
   showToast('已載入示範資料', 'info');
   render();
 }
@@ -1481,10 +1590,14 @@ function computeRotation(weekStr) {
 /* 取得本週分配；若無紀錄則計算輪流並寫回 */
 function getOrCreateAssignment(weekStr) {
   if (state.assignments[weekStr]) return state.assignments[weekStr];
+  if (!state.loaded) return {};
   const auto = computeRotation(weekStr);
   if (auto) {
     state.assignments[weekStr] = auto;
-    saveAssignments();
+    if (autoAssignTried !== weekStr) {
+      autoAssignTried = weekStr;
+      commit('assignments');
+    }
   }
   return state.assignments[weekStr] || {};
 }
@@ -1552,7 +1665,7 @@ function renderResidents() {
   const tb = document.getElementById('residentTable');
 
   if (list.length === 0) {
-    tb.innerHTML = `<tr><td colspan="7"><div class="empty-state"><span class="mark">∅</span><div>${state.residents.length === 0 ? '尚無入住資料，請點擊右上角「新增入住」' : '無符合條件的結果'}</div></div></td></tr>`;
+    tb.innerHTML = `<tr><td colspan="7"><div class="empty-state"><span class="mark">∅</span><div>${state.residents.length === 0 ? emptyText('尚無入住資料，請點擊右上角「新增入住」') : '無符合條件的結果'}</div></div></td></tr>`;
   } else {
     tb.innerHTML = list.map(r => `
       <tr>
@@ -1652,7 +1765,7 @@ function renderCleaning() {
   const restEl = document.getElementById('restList');
 
   if (state.residents.length === 0) {
-    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><span class="mark">∅</span><div>尚無入住資料，請先新增入住者</div></div>`;
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><span class="mark">∅</span><div>${emptyText('尚無入住資料，請先新增入住者')}</div></div>`;
     restEl.innerHTML = '';
     return;
   }
@@ -1721,7 +1834,8 @@ function renderCleaning() {
   }
 }
 
-async function toggleClean(task) {
+function toggleClean(task) {
+  if (!canEdit() || isDoubleTap('clean:' + task)) return;
   const week = getCurrentWeek();
   const assign = state.assignments[week] || {};
   if (!assign[task]) {
@@ -1737,7 +1851,7 @@ async function toggleClean(task) {
     state.cleaning[k] = { done: true, ts: Date.now() };
     showToast(`已完成：${TASK_LABELS[task]}`, 'info');
   }
-  await saveCleaning();
+  commit('cleaning');
   renderCleaning();
   renderCounts();
 }
@@ -1778,7 +1892,8 @@ function openPersonPicker(event, task) {
   setTimeout(() => document.addEventListener('click', onPickerOutsideClick, true), 0);
 }
 
-async function assignPerson(task, residentId) {
+function assignPerson(task, residentId) {
+  if (!canEdit()) return;
   const week = getCurrentWeek();
   if (!state.assignments[week]) state.assignments[week] = {};
   if (residentId === null || residentId === 'null') {
@@ -1790,13 +1905,14 @@ async function assignPerson(task, residentId) {
     showToast(`已指派 ${p?.name || ''} 為 ${TASK_LABELS[task]} 負責人`, 'info');
   }
   closePicker();
-  await saveAssignments();
+  commit('assignments');
   renderCleaning();
   renderCounts();
 }
 
 /* 重新自動排班 (覆寫本週) */
-async function autoAssignWeek() {
+function autoAssignWeek() {
+  if (!canEdit()) return;
   const week = getCurrentWeek();
   if (state.residents.length < 4) {
     showToast('住宿者人數不足 4 人，無法排班', 'warn');
@@ -1805,7 +1921,7 @@ async function autoAssignWeek() {
   if (!confirm('將以姓名順序自動重新排班本週的四項任務，是否繼續？\n（已勾選的完成紀錄不會被清除）')) return;
   const auto = computeRotation(week);
   state.assignments[week] = auto;
-  await saveAssignments();
+  commit('assignments');
   showToast('已重新排班', 'info');
   renderCleaning();
   renderCounts();
@@ -1815,7 +1931,7 @@ async function autoAssignWeek() {
 function renderCheckout() {
   const list = document.getElementById('checkoutList');
   if (state.residents.length === 0) {
-    list.innerHTML = `<div class="empty-state"><span class="mark">∅</span><div>尚無住宿者資料</div></div>`;
+    list.innerHTML = `<div class="empty-state"><span class="mark">∅</span><div>${emptyText('尚無住宿者資料')}</div></div>`;
     document.getElementById('checkoutInProgress').innerHTML = `0<span class="unit">人</span>`;
     document.getElementById('checkoutCompleted').innerHTML = `0<span class="unit">人</span>`;
     document.getElementById('checkoutPendingRefund').innerHTML = `0<span class="unit">人</span>`;
@@ -1868,9 +1984,11 @@ function renderCheckout() {
   }).join('');
 }
 
-async function toggleCheckoutStep(rid, step) {
+function toggleCheckoutStep(rid, step) {
+  if (!canEdit() || isDoubleTap('step:' + rid + ':' + step)) return;
   if (!state.checkout[rid]) state.checkout[rid] = {};
   const c = state.checkout[rid];
+  const changed = ['checkout'];
   if (c[step]) {
     c[step] = null;
     showToast(`已取消：${STEP_LABELS[step]}`, 'info');
@@ -1882,11 +2000,11 @@ async function toggleCheckoutStep(rid, step) {
       const res = state.residents.find(r => r.id === rid);
       if (res && res.deposit === 'paid') {
         res.deposit = 'refunded';
-        await saveResidents();
+        changed.unshift('residents');
       }
     }
   }
-  await saveCheckout();
+  commit(...changed);
   render();
 }
 
@@ -1896,7 +2014,7 @@ function renderRooms() {
   const rooms = [...new Set(state.residents.map(r => r.room))].sort();
 
   if (rooms.length === 0) {
-    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><span class="mark">∅</span><div>尚無寢室資料</div></div>`;
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><span class="mark">∅</span><div>${emptyText('尚無寢室資料')}</div></div>`;
     return;
   }
 
@@ -1948,6 +2066,7 @@ function closeRoomDetail() {
 
 /* ════════════════ CRUD ════════════════ */
 function openResidentModal() {
+  if (!canEdit()) return;
   state.editingId = null;
   document.getElementById('modalTitle').innerHTML = '新增 <span class="it">入住者</span>';
   ['f_name','f_studentId','f_dept','f_event','f_room'].forEach(id => document.getElementById(id).value = '');
@@ -1974,7 +2093,9 @@ function editResident(id) {
   document.getElementById('residentModal').classList.add('show');
 }
 
-async function saveResident() {
+function saveResident() {
+  if (!canEdit()) return;
+  if (!document.getElementById('residentModal').classList.contains('show')) return;
   const name = document.getElementById('f_name').value.trim();
   const studentId = document.getElementById('f_studentId').value.trim();
   const dept = document.getElementById('f_dept').value.trim();
@@ -1989,25 +2110,31 @@ async function saveResident() {
 
   if (state.editingId) {
     const r = state.residents.find(x => x.id === state.editingId);
+    if (!r) {
+      showToast('這位住宿生已被其他人刪除，無法更新', 'warn');
+      closeResidentModal();
+      return;
+    }
     Object.assign(r, { name, studentId, dept, event, room, deposit });
     showToast('已更新入住資料', 'info');
   } else {
     state.residents.push({ id: uid(), name, studentId, dept, event, room, deposit, createdAt: Date.now() });
     showToast('已新增入住者', 'info');
   }
-  await saveResidents();
   closeResidentModal();
+  swallowClicksUntil = Date.now() + 400;
+  commit('residents');
   render();
 }
 
-async function deleteResident(id) {
+function deleteResident(id) {
+  if (!canEdit()) return;
   const r = state.residents.find(x => x.id === id);
   if (!r) return;
   if (!confirm(`確定要刪除「${r.name}」的入住資料嗎？此操作無法復原。`)) return;
   state.residents = state.residents.filter(x => x.id !== id);
   delete state.checkout[id];
-  await saveResidents();
-  await saveCheckout();
+  commit('residents', 'checkout');
   showToast('已刪除入住資料', 'warn');
   render();
 }
@@ -2084,7 +2211,6 @@ document.addEventListener('keydown', e => {
   render();
   setConnectionStatus(false, '連線中…');
   await loadAll();
-  render();
 
   // 每分鐘更新倒數與徽章
   setInterval(() => {
@@ -2095,31 +2221,9 @@ document.addEventListener('keydown', e => {
   }, 60000);
 
   // 每 60 秒自動從雲端拉一次資料（讓多人同步）
-  setInterval(async () => {
-    if (state.saving > 0) return;  // 正在儲存時跳過，避免覆蓋
-    try {
-      const data = await apiGetAll();
-      const newResidents = data.residents ? JSON.parse(data.residents) : [];
-      const newCleaning = data.cleaning ? JSON.parse(data.cleaning) : {};
-      const newAssignments = data.assignments ? JSON.parse(data.assignments) : {};
-      const newCheckout = data.checkout ? JSON.parse(data.checkout) : {};
-      // 只在內容有差異時才重繪
-      const changed =
-        JSON.stringify(newResidents) !== JSON.stringify(state.residents) ||
-        JSON.stringify(newCleaning) !== JSON.stringify(state.cleaning) ||
-        JSON.stringify(newAssignments) !== JSON.stringify(state.assignments) ||
-        JSON.stringify(newCheckout) !== JSON.stringify(state.checkout);
-      if (changed) {
-        state.residents = newResidents;
-        state.cleaning = newCleaning;
-        state.assignments = newAssignments;
-        state.checkout = newCheckout;
-        render();
-      }
-      setConnectionStatus(true, '已連線');
-    } catch (e) {
-      setConnectionStatus(false, '無法同步');
-    }
+  setInterval(() => {
+    autoAssignTried = null;
+    pollCloud();
   }, 60000);
 })();
 </script>
